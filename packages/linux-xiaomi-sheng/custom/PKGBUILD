@@ -1,5 +1,5 @@
 # Maintainer: archlinux-sheng
-# 模式：custom_build —— 内核由 workflow 用 ianchb/sm8550-mainline 源码 +
+# 模式：custom_build —— 内核由 workflow 用 awsl1414/sm8550-mainline 源码 +
 #       sm8550.config 编译（clang/LLVM，与上游 debian-sheng 的 build-kernel 作业一致），
 #       产物先铺到 $startdir/stage，再由 makepkg 打成原生 pacman 包
 # 原生化要点：
@@ -13,7 +13,7 @@ pkgver=6.19.0
 pkgrel=1
 pkgdesc="Kernel & modules for Xiaomi Pad 6S Pro (sheng), built from sm8550-mainline source"
 arch=('aarch64')
-url="https://github.com/ianchb/sm8550-mainline"
+url="https://github.com/awsl1414/sm8550-mainline"
 license=('GPL-2.0-only')
 depends=('kmod')
 # 与 prebuilt 变体一致：替换 ALARM 预装的 stock `linux-aarch64`（无 sheng DTB）

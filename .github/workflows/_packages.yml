@@ -42,12 +42,12 @@ on:
         description: '自定义内核仓库 URL（kernel_source=custom_build 时使用）'
         required: false
         type: string
-        default: 'https://github.com/ianchb/sm8550-mainline'
+        default: 'https://github.com/awsl1414/sm8550-mainline'
       kernel_branch:
         description: '内核仓库分支'
         required: false
         type: string
-        default: 'sheng-7.3.0'
+        default: 'sheng-7.3.6'
       kernel_config:
         description: '内核配置文件（仓库内文件名）'
         required: false
@@ -57,7 +57,7 @@ on:
         description: '钉住的 LOCALVERSION（写进 .config，覆盖 CONFIG_LOCALVERSION）。留空则用 config 里的值 + 自动提交计数'
         required: false
         type: string
-        default: '-sm8550-00104-g1fb56e66091e'
+        default: '-sm8550-00106-g6c6950b47a3a'
       firmware_repo:
         description: '设备固件仓库 URL'
         required: false
@@ -72,7 +72,7 @@ on:
         description: '检出哪个仓库的 scripts/ 与 packages/（本工作流被其它仓库 workflow_call 复用时必须显式指定，否则会检出调用方仓库）'
         required: false
         type: string
-        default: 'code002-2/archlinux-sheng'
+        default: 'awsl1414/archlinux-sheng'
       rootfs_base:
         description: '底包（只有 alarm；holo-core 的脚本已删除）'
         required: false
@@ -241,7 +241,7 @@ jobs:
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
-  # 2) 内核（prebuilt）：取 ianchb/sm8550-mainline release 里的 linux-xiaomi-sheng deb，
+  # 2) 内核（prebuilt）：取 awsl1414/sm8550-mainline release 里的 linux-xiaomi-sheng deb，
   #    用 deb2pkg.sh 原生化重打包为 pacman 包（不下载 boot.img，boot.img 由 rootfs.yml 处理）
   # ---------------------------------------------------------------------------
   build-kernel-prebuilt:
@@ -274,7 +274,7 @@ jobs:
           KERNEL_RELEASE: ${{ inputs.kernel_release }}
         run: |
           set -euo pipefail
-          repo="${KERNEL_RELEASES_REPO:-ianchb/sm8550-mainline}"
+          repo="${KERNEL_RELEASES_REPO:-awsl1414/sm8550-mainline}"
           # ⚠️ 这里**不能**图省事直接取「最新 release」。上游历史上出现过同名不同构建的
           #      tag，例如 7.2.6 那次同时有：
           #      tag `7.2.6`      （09-16 构建，内核 7.2.6-sm8550-00102-gef2f794ee6f0，#241）
@@ -282,7 +282,7 @@ jobs:
           #    而 boot.img 是按钉住的 kernel_release 取的。一旦内核 deb 取到「最新 release」，
           #    就会出现「rootfs 模块 00103 / boot.img 内核 00102」的版本错配 ——
           #    vermagic 不匹配 + /usr/lib/modules/<uname -r> 目录名对不上 → 内核不加载模块 → 设备黑屏（实跑踩过）。
-          #    当前钉的是 7.3.0（2026-10-23，内核 7.3.0-sm8550-00104-g1fb56e66091e）。
+          #    当前钉的是 7.3.6（2026-12-18，内核 7.3.6-sm8550-00106-g6c6950b47a3a）。
           tag="${KERNEL_RELEASE:-}"
           if [[ -z "$tag" ]]; then
             tag="$(gh release list --repo "$repo" --limit 1 --json tagName -q '.[0].tagName')"

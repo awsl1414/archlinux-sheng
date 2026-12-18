@@ -1,5 +1,5 @@
 # Maintainer: archlinux-sheng
-# 模式：prebuilt —— 把 ianchb/sm8550-mainline release 里的 linux-xiaomi-sheng*.deb
+# 模式：prebuilt —— 把 awsl1414/sm8550-mainline release 里的 linux-xiaomi-sheng*.deb
 #       原生重打包为 pacman 包（内核 + 模块），供 Arch rootfs 直接使用
 # 原生化要点：
 #   * 不做"deb 直接铺文件"，而是解出 data.tar 载荷 + Debian→Arch 布局修正
@@ -12,7 +12,7 @@ pkgver=6.19.0
 pkgrel=1
 pkgdesc="Kernel & modules for Xiaomi Pad 6S Pro (sheng), repacked from the prebuilt Debian package"
 arch=('aarch64')
-url="https://github.com/ianchb/sm8550-mainline"
+url="https://github.com/awsl1414/sm8550-mainline"
 license=('GPL-2.0-only')
 depends=('kmod')
 # ALARM 的 rootfs tarball 预装了 stock `linux-aarch64`（7.2.x，含 sm8550-mtp/qrd 的 DTB，

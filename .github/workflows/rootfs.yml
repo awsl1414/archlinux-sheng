@@ -138,12 +138,12 @@ on:
         description: '自定义内核仓库（kernel_source=custom_build 时使用）'
         required: false
         type: string
-        default: 'https://github.com/ianchb/sm8550-mainline'
+        default: 'https://github.com/awsl1414/sm8550-mainline'
       kernel_branch:
         description: '内核分支'
         required: false
         type: string
-        default: 'sheng-7.3.0'
+        default: 'sheng-7.3.6'
       kernel_config:
         description: '内核配置文件（仓库内文件名）'
         required: false
@@ -153,12 +153,12 @@ on:
         description: '钉住的 LOCALVERSION（custom_build 用）。必须与 kernel_release 的 deb 一致，否则模块与 boot.img 的 vermagic 不匹配'
         required: false
         type: string
-        default: '-sm8550-00104-g1fb56e66091e'
+        default: '-sm8550-00106-g6c6950b47a3a'
       kernel_release:
         description: 'prebuilt 内核取哪个 release（留空则取最新；固定版本可复现构建）'
         required: false
         type: string
-        default: '7.3.0'
+        default: '7.3.6'
       firmware_repo:
         description: '设备固件仓库'
         required: false
@@ -197,8 +197,8 @@ jobs:
     name: Build Device Packages (pacman)
     uses: ./.github/workflows/_packages.yml
     with:
-      # 必传：_packages.yml 的 source_repo 默认是上游 code002-2/archlinux-sheng，
-      # 不传的话所有包作业都会去克隆上游，本仓库新增的包（如元包）在其中不存在
+      # 必传：_packages.yml 的 source_repo 默认是本仓库 awsl1414/archlinux-sheng，
+      # 显式传 github.repository 以便 fork 复用时构建自己的包
       source_repo: ${{ github.repository }}
       kernel_source: ${{ inputs.kernel_source }}
       kernel_repo: ${{ inputs.kernel_repo }}

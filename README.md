@@ -1,7 +1,7 @@
 # archlinux-sheng
 
-[![Validate](https://github.com/code002-2/archlinux-sheng/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/code002-2/archlinux-sheng/actions/workflows/validate.yml)
-[![Build RootFS](https://github.com/code002-2/archlinux-sheng/actions/workflows/rootfs.yml/badge.svg?branch=main)](https://github.com/code002-2/archlinux-sheng/actions/workflows/rootfs.yml)
+[![Validate](https://github.com/awsl1414/archlinux-sheng/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/awsl1414/archlinux-sheng/actions/workflows/validate.yml)
+[![Build RootFS](https://github.com/awsl1414/archlinux-sheng/actions/workflows/rootfs.yml/badge.svg?branch=main)](https://github.com/awsl1414/archlinux-sheng/actions/workflows/rootfs.yml)
 
 用 **GitHub Actions** 为**小米平板 6S Pro（sheng / 高通 SM8550）**构建 **Arch Linux ARM（aarch64）** 的
 `rootfs.img` 与 `boot.img`，产物可直接用 `fastboot` 刷入设备，设备功能包全部以 pacman 原生方式打包
@@ -24,10 +24,10 @@
 | **boot_mode** | `dual (linux)` | `single (userdata)` / `dual (linux)` / `custom` |
 | **custom_partition** | *(空)* | 仅 `boot_mode=custom` 需要，且必须搭配 `kernel_source=custom_build` |
 | **quiet_boot** | `true` | 安装 Plymouth 并选用 `*_plymouth.img`；`server` 模式自动忽略 |
-| **kernel_source** | `prebuilt` | `prebuilt` = 取 ianchb 内核 deb 并**重打包成 pacman 包**；`custom_build` = 自行编译后打包 |
-| **kernel_release** | `7.3.0` | `prebuilt` 取哪个 release（留空则取最新；固定版本便于复现），boot 镜像与内核 deb 同源 |
-| **kernel_repo / kernel_branch / kernel_config** | `ianchb/sm8550-mainline` / `sheng-7.3.0` / `sm8550.config` | 仅 `custom_build` 使用；仓库内 `sm8550.config` 与上游同名 release 同步（当前 = 7.3.0，内核 `7.3.0-sm8550-00104-g1fb56e66091e`） |
-| **kernel_localversion** | `-sm8550-00104-g1fb56e66091e` | 仅 `custom_build` 使用。钉住 `CONFIG_LOCALVERSION`，必须与 `kernel_release` 的 deb 一致，否则模块与 boot.img 的 vermagic 不匹配 |
+| **kernel_source** | `prebuilt` | `prebuilt` = 取 awsl1414 内核 deb 并**重打包成 pacman 包**；`custom_build` = 自行编译后打包 |
+| **kernel_release** | `7.3.6` | `prebuilt` 取哪个 release（留空则取最新；固定版本便于复现），boot 镜像与内核 deb 同源 |
+| **kernel_repo / kernel_branch / kernel_config** | `awsl1414/sm8550-mainline` / `sheng-7.3.6` / `sm8550.config` | 仅 `custom_build` 使用；仓库内 `sm8550.config` 与同名 release 同步（当前 = 7.3.6，内核 `7.3.6-sm8550-00106-g6c6950b47a3a`） |
+| **kernel_localversion** | `-sm8550-00106-g6c6950b47a3a` | 仅 `custom_build` 使用。钉住 `CONFIG_LOCALVERSION`，必须与 `kernel_release` 的 deb 一致，否则模块与 boot.img 的 vermagic 不匹配 |
 | **firmware_repo / firmware_branch** | `ianchb/sheng-firmware` / `master` | 设备固件来源（构建时打成 tar.zst 供 makepkg 离线使用） |
 | **rootfs_size** | `10G` | 镜像初始大小；构建后收缩，首启由 `x-systemd.growfs` 扩到分区实际大小 |
 | **shrink_image** | `true` | 构建后 `e2fsck -fy` + `resize2fs -M` 收缩镜像并截断文件。卸载失败或收缩后校验不通过会直接让构建失败（否则会静默产出 10 GiB 的未收缩镜像） |
@@ -153,7 +153,7 @@ sudo pacman -Syu --ignore linux-xiaomi-sheng
 | 内容 | 来源 | 许可 |
 | --- | --- | --- |
 | `mkbootimg` | AOSP `system/tools/mkbootimg` | Apache-2.0 |
-| `sm8550.config` | [ianchb/sm8550-mainline](https://github.com/ianchb/sm8550-mainline) | GPL-2.0（Linux 内核配置） |
+| `sm8550.config` | [awsl1414/sm8550-mainline](https://github.com/awsl1414/sm8550-mainline) | GPL-2.0（Linux 内核配置） |
 | `patches/`（`adsprpcd-sensorspd.service`、`wait_for_qmi_service.patch`） | 上游 `debian-sheng` 及其各自上游 | 随各上游仓库 |
 | `packages/*/payload/`（UCM2 配置、`sheng-devauth` unit、SSC 传感器注册表） | 上游 `alsa-xiaomi-sheng` / `sheng-devauth` / `sheng-sensors` 包 | 随上游 |
 | 构建期下载的内核源码/deb、`xiaomi-*` deb、设备固件 | 各自的 GitHub release / 仓库 | 见各 `PKGBUILD` 的 `license=` |
