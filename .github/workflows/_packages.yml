@@ -49,15 +49,15 @@ on:
         type: string
         default: 'sheng-7.3.6'
       kernel_config:
-        description: '内核配置文件（仓库内文件名）'
+        description: '内核配置文件（内核仓库内路径）'
         required: false
         type: string
-        default: 'sm8550.config'
+        default: 'scripts/release/sm8550.config'
       kernel_localversion:
         description: '钉住的 LOCALVERSION（写进 .config，覆盖 CONFIG_LOCALVERSION）。留空则用 config 里的值 + 自动提交计数'
         required: false
         type: string
-        default: '-sm8550-00106-g6c6950b47a3a'
+        default: '-sm8550-00107-g6150dbb835f0'
       firmware_repo:
         description: '设备固件仓库 URL'
         required: false
@@ -166,15 +166,25 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq build-essential flex bison libssl-dev libelf-dev \
+            dwarves libgmp-dev cpio \
             bc ccache clang llvm lld kmod git curl zstd xz-utils
           ccache --set-config=max_size=10G || true
+
+      - name: Clone Kernel Source
+        if: inputs.kernel_source == 'custom_build'
+        env:
+          KERNEL_REPO: ${{ inputs.kernel_repo }}
+          KERNEL_BRANCH: ${{ inputs.kernel_branch }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$KERNEL_BRANCH" "$KERNEL_REPO" linux-src
 
       - name: Restore ccache
         if: inputs.kernel_source == 'custom_build'
         uses: actions/cache@v6
         with:
           path: ~/.ccache
-          key: ccache-kernel-arch-${{ inputs.kernel_branch }}-${{ inputs.kernel_config }}-${{ hashFiles(inputs.kernel_config) }}
+          key: ccache-kernel-arch-${{ inputs.kernel_branch }}-${{ inputs.kernel_config }}-${{ hashFiles(format('linux-src/{0}', inputs.kernel_config)) }}
           restore-keys: |
             ccache-kernel-arch-${{ inputs.kernel_branch }}-${{ inputs.kernel_config }}-
             ccache-kernel-arch-
@@ -183,13 +193,10 @@ jobs:
         id: build
         if: inputs.kernel_source == 'custom_build'
         env:
-          KERNEL_REPO: ${{ inputs.kernel_repo }}
-          KERNEL_BRANCH: ${{ inputs.kernel_branch }}
           KERNEL_CONFIG: ${{ inputs.kernel_config }}
           KERNEL_LOCALVERSION: ${{ inputs.kernel_localversion }}
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch "$KERNEL_BRANCH" "$KERNEL_REPO" linux-src
           chmod +x scripts/stage-kernel.sh
           bash scripts/stage-kernel.sh linux-src "$KERNEL_CONFIG" \
             packages/linux-xiaomi-sheng/custom/stage
@@ -282,7 +289,7 @@ jobs:
           #    而 boot.img 是按钉住的 kernel_release 取的。一旦内核 deb 取到「最新 release」，
           #    就会出现「rootfs 模块 00103 / boot.img 内核 00102」的版本错配 ——
           #    vermagic 不匹配 + /usr/lib/modules/<uname -r> 目录名对不上 → 内核不加载模块 → 设备黑屏（实跑踩过）。
-          #    当前钉的是 7.3.6（2026-12-18，内核 7.3.6-sm8550-00106-g6c6950b47a3a）。
+          #    当前钉的是 7.3.6（2026-12-19，内核 7.3.6-sm8550-00107-g6150dbb835f0）。
           tag="${KERNEL_RELEASE:-}"
           if [[ -z "$tag" ]]; then
             tag="$(gh release list --repo "$repo" --limit 1 --json tagName -q '.[0].tagName')"
@@ -292,8 +299,12 @@ jobs:
           fi
           [ -n "$tag" ] || { echo "::error::无法获取 $repo 的 release tag"; exit 1; }
           mkdir -p kernel-deb
-          gh release download "$tag" --repo "$repo" --pattern 'linux-xiaomi-sheng*.deb' \
+          gh release download "$tag" --repo "$repo" \
+            --pattern 'linux-xiaomi-sheng*.deb' \
+            --pattern 'SHA256SUMS' \
             --clobber --dir kernel-deb
+          [ -f kernel-deb/SHA256SUMS ] || { echo "::error::未下载到 SHA256SUMS（无法校验内核 deb）"; exit 1; }
+          (cd kernel-deb && sha256sum -c --ignore-missing SHA256SUMS)
           # PKGBUILD 期望的文件名是 linux-xiaomi-sheng.deb（上游 release 资产可能带版本号）
           src="$(ls -1 kernel-deb/linux-xiaomi-sheng*.deb | head -n1)"
           cp -f "$src" packages/linux-xiaomi-sheng/prebuilt/linux-xiaomi-sheng.deb

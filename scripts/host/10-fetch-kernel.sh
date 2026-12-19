@@ -41,9 +41,14 @@ fi
 gh release download "$TAG" --repo "$REPO" \
   --pattern "$PATTERN" \
   --pattern 'linux-xiaomi-sheng*.deb' \
+  --pattern 'SHA256SUMS' \
   --clobber --dir debs
 
 [[ -f "debs/$PATTERN" ]] || die "未下载到 boot 镜像: $PATTERN（该 release 里可能没有这个变体）"
+[[ -f "debs/SHA256SUMS" ]] || die "未下载到 SHA256SUMS（无法校验 release 产物）"
+(cd debs && sha256sum -c --ignore-missing SHA256SUMS) \
+  || die "release 产物 SHA256 校验失败"
+rm -f debs/SHA256SUMS
 mv "debs/$PATTERN" boot.img
 
 log "boot.img 就绪: $(du -h boot.img | cut -f1)"
