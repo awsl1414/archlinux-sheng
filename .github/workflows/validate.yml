@@ -108,6 +108,5 @@ jobs:
           test -f patches/wait_for_qmi_service.patch || { echo "::error::缺少 libssc 补丁"; exit 1; }
           test -f patches/adsprpcd-sensorspd.service || { echo "::error::缺少 adsprpcd unit"; exit 1; }
           test -f mkbootimg || { echo "::error::缺少 mkbootimg"; exit 1; }
-          test -f sm8550.config || { echo "::error::缺少 sm8550.config"; exit 1; }
           echo "Arch 包目录树检查通过"
           exit $fail

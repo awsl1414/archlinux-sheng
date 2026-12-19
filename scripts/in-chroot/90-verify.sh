@@ -233,6 +233,36 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# 6.3) 相机与 DDC/CI
+# ---------------------------------------------------------------------------
+if pac_installed pipewire-libcamera; then
+  pass "pacman -Q pipewire-libcamera → $(pac_version pipewire-libcamera)"
+else
+  fail "缺少 pipewire-libcamera（GNOME snapshot 与 PipeWire/Portal 应用无法看到相机）"
+fi
+
+DDCUTIL_RC=/etc/xdg/ddcutil/ddcutilrc
+if [[ -f "$DDCUTIL_RC" ]]; then
+  ddc_global_opts="$(awk '
+    /^[[:space:]]*[#;]/ { next }
+    /^[[:space:]]*\[/ { in_global = ($0 ~ /^[[:space:]]*\[global\][[:space:]]*$/); next }
+    in_global { print }
+  ' "$DDCUTIL_RC")"
+  DDC_MISSING=()
+  for bus in 6 7 8 9; do
+    grep -qE -- "--ignore-bus([[:space:]]+|=)${bus}([[:space:]]|$)" <<< "$ddc_global_opts" \
+      || DDC_MISSING+=("$bus")
+  done
+  if [[ "${#DDC_MISSING[@]}" -eq 0 ]]; then
+    pass "$DDCUTIL_RC [global] 已屏蔽相机 CCI 总线 i2c-6..9"
+  else
+    fail "$DDCUTIL_RC [global] 缺少 --ignore-bus: ${DDC_MISSING[*]}"
+  fi
+else
+  fail "缺少 $DDCUTIL_RC（ddcutil 探测相机 CCI 总线会触发内核超时）"
+fi
+
+# ---------------------------------------------------------------------------
 # 6.5) 服务自启
 #   与 30-device-packages.sh 共用 scripts/lists/services.enable，口径只有一份。
 #
@@ -278,11 +308,16 @@ else
   fail "用户不存在: ${USERNAME:-<未设置>}"
 fi
 
-if id -nG "${USERNAME:-}" 2>/dev/null | grep -qw wheel; then
-  pass "用户 $USERNAME 属于 wheel 组（可 sudo）"
-else
-  fail "用户 $USERNAME 不在 wheel 组"
-fi
+user_groups="$(id -nG "${USERNAME:-}" 2>/dev/null || true)"
+case " $user_groups " in
+  *" wheel "*) pass "用户 ${USERNAME:-<未设置>} 属于 wheel 组（可 sudo）" ;;
+  *) fail "用户 ${USERNAME:-<未设置>} 不在 wheel 组" ;;
+esac
+
+case " $user_groups " in
+  *" i2c "*) pass "用户 ${USERNAME:-<未设置>} 属于 i2c 组（可非 root 控制外接显示器 DDC/CI）" ;;
+  *) fail "用户 ${USERNAME:-<未设置>} 不在 i2c 组" ;;
+esac
 
 if [[ -f /etc/sudoers.d/10-wheel ]]; then
   pass "wheel 的 sudoers 配置存在"

@@ -1,6 +1,6 @@
 # Maintainer: archlinux-sheng
 # 模式：custom_build —— 内核由 workflow 用 awsl1414/sm8550-mainline 源码 +
-#       sm8550.config 编译（clang/LLVM，与上游 debian-sheng 的 build-kernel 作业一致），
+#       scripts/release/sm8550.config 编译（clang/LLVM，与主内核 release 设定一致），
 #       产物先铺到 $startdir/stage，再由 makepkg 打成原生 pacman 包
 # 原生化要点：
 #   * stage/ 由 scripts/stage-kernel.sh 生成：

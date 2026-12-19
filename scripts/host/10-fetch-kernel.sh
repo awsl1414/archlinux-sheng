@@ -10,7 +10,7 @@
 # 环境变量：
 #   BOOT_IMG_PATTERN  例如 boot_sheng_dualboot_plymouth.img
 #   KERNEL_RELEASES_REPO  默认 awsl1414/sm8550-mainline
-#   KERNEL_RELEASE    指定 release tag（例如 7.2.6）；留空则取最新 release
+#   KERNEL_RELEASE    指定 release tag（例如 7.3.6）；留空则取最新 release
 #   GH_TOKEN          GitHub Actions 自动注入
 #
 # 产出: boot.img、debs/<内核 deb>
@@ -41,9 +41,23 @@ fi
 gh release download "$TAG" --repo "$REPO" \
   --pattern "$PATTERN" \
   --pattern 'linux-xiaomi-sheng*.deb' \
+  --pattern 'SHA256SUMS' \
   --clobber --dir debs
 
 [[ -f "debs/$PATTERN" ]] || die "未下载到 boot 镜像: $PATTERN（该 release 里可能没有这个变体）"
+[[ -f "debs/SHA256SUMS" ]] || die "未下载到 SHA256SUMS（无法校验 release 产物）"
+shopt -s nullglob
+debs=(debs/linux-xiaomi-sheng*.deb)
+[[ "${#debs[@]}" -eq 1 ]] || die "期望下载 1 个内核 deb，实际 ${#debs[@]} 个"
+deb_name="$(basename "${debs[0]}")"
+for f in "$PATTERN" "$deb_name"; do
+  (
+    cd debs
+    awk -v f="$f" '$2 == f { found=1; print } END { exit !found }' SHA256SUMS \
+      | sha256sum -c -
+  ) || die "release 产物 ${f} SHA256 校验失败或未在 SHA256SUMS 中登记"
+done
+rm -f debs/SHA256SUMS
 mv "debs/$PATTERN" boot.img
 
 log "boot.img 就绪: $(du -h boot.img | cut -f1)"
