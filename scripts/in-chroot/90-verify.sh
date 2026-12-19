@@ -243,15 +243,20 @@ fi
 
 DDCUTIL_RC=/etc/xdg/ddcutil/ddcutilrc
 if [[ -f "$DDCUTIL_RC" ]]; then
+  ddc_global_opts="$(awk '
+    /^[[:space:]]*[#;]/ { next }
+    /^[[:space:]]*\[/ { in_global = ($0 ~ /^[[:space:]]*\[global\][[:space:]]*$/); next }
+    in_global { print }
+  ' "$DDCUTIL_RC")"
   DDC_MISSING=()
   for bus in 6 7 8 9; do
-    grep -qE "^[^#]*--ignore-bus[[:space:]]+${bus}([[:space:]]|$)" "$DDCUTIL_RC" \
+    grep -qE -- "--ignore-bus([[:space:]]+|=)${bus}([[:space:]]|$)" <<< "$ddc_global_opts" \
       || DDC_MISSING+=("$bus")
   done
   if [[ "${#DDC_MISSING[@]}" -eq 0 ]]; then
-    pass "$DDCUTIL_RC 已屏蔽相机 CCI 总线 i2c-6..9"
+    pass "$DDCUTIL_RC [global] 已屏蔽相机 CCI 总线 i2c-6..9"
   else
-    fail "$DDCUTIL_RC 缺少 --ignore-bus: ${DDC_MISSING[*]}"
+    fail "$DDCUTIL_RC [global] 缺少 --ignore-bus: ${DDC_MISSING[*]}"
   fi
 else
   fail "缺少 $DDCUTIL_RC（ddcutil 探测相机 CCI 总线会触发内核超时）"
@@ -304,17 +309,15 @@ else
 fi
 
 user_groups="$(id -nG "${USERNAME:-}" 2>/dev/null || true)"
-if grep -qw wheel <<< "$user_groups"; then
-  pass "用户 $USERNAME 属于 wheel 组（可 sudo）"
-else
-  fail "用户 $USERNAME 不在 wheel 组"
-fi
+case " $user_groups " in
+  *" wheel "*) pass "用户 ${USERNAME:-<未设置>} 属于 wheel 组（可 sudo）" ;;
+  *) fail "用户 ${USERNAME:-<未设置>} 不在 wheel 组" ;;
+esac
 
-if grep -qw i2c <<< "$user_groups"; then
-  pass "用户 $USERNAME 属于 i2c 组（可非 root 控制外接显示器 DDC/CI）"
-else
-  fail "用户 $USERNAME 不在 i2c 组"
-fi
+case " $user_groups " in
+  *" i2c "*) pass "用户 ${USERNAME:-<未设置>} 属于 i2c 组（可非 root 控制外接显示器 DDC/CI）" ;;
+  *) fail "用户 ${USERNAME:-<未设置>} 不在 i2c 组" ;;
+esac
 
 if [[ -f /etc/sudoers.d/10-wheel ]]; then
   pass "wheel 的 sudoers 配置存在"

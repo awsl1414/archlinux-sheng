@@ -58,6 +58,11 @@ on:
         required: false
         type: string
         default: '-sm8550-00107-g6150dbb835f0'
+      llvm_version:
+        description: 'custom_build 使用的 LLVM 主版本号（与 sm8550-mainline release.yml 对齐）'
+        required: false
+        type: string
+        default: '23'
       firmware_repo:
         description: '设备固件仓库 URL'
         required: false
@@ -163,30 +168,64 @@ jobs:
 
       - name: Install Host Tools
         if: inputs.kernel_source == 'custom_build'
+        env:
+          LLVM_VERSION: ${{ inputs.llvm_version }}
         run: |
+          set -euo pipefail
+          n="${LLVM_VERSION#-}"
+          case "$n" in
+            ''|*[!0-9]*)
+              echo "::error::llvm_version 必须是主版本号数字: ${LLVM_VERSION}"
+              exit 1
+              ;;
+          esac
+          common=(build-essential flex bison libssl-dev libelf-dev libgmp-dev
+                  dwarves cpio bc ccache kmod git curl gnupg ca-certificates zstd xz-utils)
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential flex bison libssl-dev libelf-dev \
-            dwarves libgmp-dev cpio \
-            bc ccache clang llvm lld kmod git curl zstd xz-utils
-          ccache --set-config=max_size=10G || true
+          if [ "$n" -le 18 ]; then
+            sudo apt-get install -y -qq "${common[@]}" "clang-$n" "lld-$n" "llvm-$n"
+          else
+            # Ubuntu 24.04 默认仅提供 clang-18；与 sm8550-mainline release.yml 保持一致从 apt.llvm.org 安装
+            sudo install -d -m 0755 /etc/apt/keyrings
+            curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
+              | sudo gpg --dearmor --yes -o /etc/apt/keyrings/llvm-snapshot.gpg
+            echo "deb [signed-by=/etc/apt/keyrings/llvm-snapshot.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-$n main" \
+              | sudo tee "/etc/apt/sources.list.d/llvm-$n.list" >/dev/null
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq "${common[@]}" "clang-$n" "lld-$n" "llvm-$n"
+          fi
+          "clang-$n" --version | head -n1
+          "ld.lld-$n" --version | head -n1
+          pahole --version
 
       - name: Clone Kernel Source
+        id: clone
         if: inputs.kernel_source == 'custom_build'
         env:
           KERNEL_REPO: ${{ inputs.kernel_repo }}
           KERNEL_BRANCH: ${{ inputs.kernel_branch }}
+          KERNEL_CONFIG: ${{ inputs.kernel_config }}
         run: |
           set -euo pipefail
           git clone --depth 1 --branch "$KERNEL_BRANCH" "$KERNEL_REPO" linux-src
+          if [[ "$KERNEL_CONFIG" == /* ]]; then
+            [[ -f "$KERNEL_CONFIG" ]] || { echo "::error::找不到内核配置: $KERNEL_CONFIG"; exit 1; }
+          else
+            [[ -f "linux-src/$KERNEL_CONFIG" ]] || { echo "::error::找不到内核配置: linux-src/$KERNEL_CONFIG"; exit 1; }
+          fi
+          sha="$(git -C linux-src rev-parse --short=12 HEAD)"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "Kernel source commit: ${sha}"
 
       - name: Restore ccache
         if: inputs.kernel_source == 'custom_build'
         uses: actions/cache@v6
         with:
           path: ~/.ccache
-          key: ccache-kernel-arch-${{ inputs.kernel_branch }}-${{ inputs.kernel_config }}-${{ hashFiles(format('linux-src/{0}', inputs.kernel_config)) }}
+          key: ccache-kernel-arch-${{ inputs.kernel_branch }}-llvm${{ inputs.llvm_version }}-${{ hashFiles(format('linux-src/{0}', inputs.kernel_config)) }}-${{ steps.clone.outputs.sha }}
           restore-keys: |
-            ccache-kernel-arch-${{ inputs.kernel_branch }}-${{ inputs.kernel_config }}-
+            ccache-kernel-arch-${{ inputs.kernel_branch }}-llvm${{ inputs.llvm_version }}-${{ hashFiles(format('linux-src/{0}', inputs.kernel_config)) }}-
+            ccache-kernel-arch-${{ inputs.kernel_branch }}-llvm${{ inputs.llvm_version }}-
             ccache-kernel-arch-
 
       - name: Build Kernel
@@ -195,10 +234,12 @@ jobs:
         env:
           KERNEL_CONFIG: ${{ inputs.kernel_config }}
           KERNEL_LOCALVERSION: ${{ inputs.kernel_localversion }}
+          LLVM_VERSION: ${{ inputs.llvm_version }}
         run: |
           set -euo pipefail
+          n="${LLVM_VERSION#-}"
           chmod +x scripts/stage-kernel.sh
-          bash scripts/stage-kernel.sh linux-src "$KERNEL_CONFIG" \
+          LLVM="-$n" bash scripts/stage-kernel.sh linux-src "$KERNEL_CONFIG" \
             packages/linux-xiaomi-sheng/custom/stage
 
       - name: Download Prepared Build Chroot
@@ -304,10 +345,17 @@ jobs:
             --pattern 'SHA256SUMS' \
             --clobber --dir kernel-deb
           [ -f kernel-deb/SHA256SUMS ] || { echo "::error::未下载到 SHA256SUMS（无法校验内核 deb）"; exit 1; }
-          (cd kernel-deb && sha256sum -c --ignore-missing SHA256SUMS)
+          shopt -s nullglob
+          debs=(kernel-deb/linux-xiaomi-sheng*.deb)
+          [ "${#debs[@]}" -eq 1 ] || { echo "::error::期望下载 1 个内核 deb，实际 ${#debs[@]} 个"; exit 1; }
+          deb_name="$(basename "${debs[0]}")"
+          (
+            cd kernel-deb
+            awk -v f="$deb_name" '$2 == f { found=1; print } END { exit !found }' SHA256SUMS \
+              | sha256sum -c -
+          ) || { echo "::error::内核 deb (${deb_name}) SHA256 校验失败或未在 SHA256SUMS 中登记"; exit 1; }
           # PKGBUILD 期望的文件名是 linux-xiaomi-sheng.deb（上游 release 资产可能带版本号）
-          src="$(ls -1 kernel-deb/linux-xiaomi-sheng*.deb | head -n1)"
-          cp -f "$src" packages/linux-xiaomi-sheng/prebuilt/linux-xiaomi-sheng.deb
+          cp -f "${debs[0]}" packages/linux-xiaomi-sheng/prebuilt/linux-xiaomi-sheng.deb
           ls -lh packages/linux-xiaomi-sheng/prebuilt/
 
       - name: Download Prepared Build Chroot

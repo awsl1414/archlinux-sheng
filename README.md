@@ -16,7 +16,7 @@
 | **plasma_mobile** | `false` | 勾选后用 `plasma-mobile` 替代 `plasma-desktop` |
 | **browser** | `firefox` | `none` 则不安装（Arch 官方仓库的 firefox 是普通包） |
 | **autologin** | `true` | 自动登录（GNOME → `/etc/gdm/custom.conf`；KDE → `/etc/sddm.conf.d/autologin.conf`） |
-| **username / hostname** | `username` / `xiaomi-sheng` | 用户加入 `wheel` 组，并写 `/etc/sudoers.d/10-wheel` |
+| **username / hostname** | `username` / `xiaomi-sheng` | 用户加入 `wheel,i2c` 组，并写 `/etc/sudoers.d/10-wheel` |
 | **password** | *(空)* | 镜像密码（普通用户与 `root` 同密码）。优先用本输入项；留空则用仓库 Secret `ROOTFS_PASSWORD`；都为空时为 `password`。输入项会 `::add-mask::` 打码，但**值仍显示在该次运行的输入摘要里**，介意请改用 Secret |
 | **language** | `None (C.UTF-8)` | 系统语言，10 种可选；写 `/etc/locale.conf`（Arch 无 `/etc/default/locale`）。选 `None` 时写 `LANG=C.UTF-8`，不是 ALARM tarball 自带的 `LANG=C` |
 | **gen_locales** | *(空)* | 额外生成的 locale，逗号分隔（如 `zh_CN.UTF-8,ja_JP.UTF-8`）；留空则只生成 `language` 选中的那个。用于系统用英文但需要中文/日文程序正常显示的场合 |
@@ -27,7 +27,7 @@
 | **kernel_source** | `prebuilt` | `prebuilt` = 取 awsl1414 内核 deb 并**重打包成 pacman 包**；`custom_build` = 自行编译后打包 |
 | **kernel_release** | `7.3.6` | `prebuilt` 取哪个 release（留空则取最新；固定版本便于复现），boot 镜像与内核 deb 同源 |
 | **kernel_repo / kernel_branch / kernel_config** | `awsl1414/sm8550-mainline` / `sheng-7.3.6` / `scripts/release/sm8550.config` | 仅 `custom_build` 使用；配置以内核仓库 `scripts/release/sm8550.config` 为唯一真源（本仓库不保留副本），当前对应 release `7.3.6`（内核 `7.3.6-sm8550-00107-g6150dbb835f0`） |
-| **kernel_localversion** | `-sm8550-00107-g6150dbb835f0` | 仅 `custom_build` 使用。钉住 `CONFIG_LOCALVERSION`，必须与 `kernel_release` 的 deb 一致，否则模块与 boot.img 的 vermagic 不匹配 |
+| **kernel_localversion** | `-sm8550-00107-g6150dbb835f0` | 仅 `custom_build` 使用（默认搭配 LLVM 23，在 `_packages.yml` 中对齐 `sm8550-mainline`）。钉住 `CONFIG_LOCALVERSION`，必须与 `kernel_release` 的 deb 一致，否则模块与 boot.img 的 vermagic 不匹配 |
 | **firmware_repo / firmware_branch** | `ianchb/sheng-firmware` / `master` | 设备固件来源（构建时打成 tar.zst 供 makepkg 离线使用） |
 | **rootfs_size** | `10G` | 镜像初始大小；构建后收缩，首启由 `x-systemd.growfs` 扩到分区实际大小 |
 | **shrink_image** | `true` | 构建后 `e2fsck -fy` + `resize2fs -M` 收缩镜像并截断文件。卸载失败或收缩后校验不通过会直接让构建失败（否则会静默产出 10 GiB 的未收缩镜像） |
@@ -55,7 +55,7 @@
 
 ## 使用说明与已知边界
 
-- **摄像头（开箱即用）**：桌面镜像默认安装 `pipewire-libcamera`，配合 `7.3.6` 内核的 `ov32d40`（前摄）与 `s5kjn1`（后摄）驱动，可在 `snapshot` 等 PipeWire/libcamera 应用中直接使用。
+- **摄像头（开箱即用）**：基础包清单（`base.list`）默认安装 `pipewire-libcamera`，配合 `7.3.6` 内核的 `ov32d40`（前摄）与 `s5kjn1`（后摄）驱动，桌面镜像可在 `snapshot` 等 PipeWire/libcamera 应用中直接使用。
 - **交换与内存压缩**：`7.3.6` 内核已默认启用 `CONFIG_ZSWAP_SHRINKER_DEFAULT_ON=y`，建议搭配磁盘 `/swapfile` 使用 `zswap`，不要同时叠加 `zram-generator`（避免双重压缩与回写退化）。
 - **已知硬件/上游边界**：
   - Focus Pen 划线间断（虚线/断触）属于上游用户态守护进程问题（`ianchb/xiaomi-sheng-thp#2`）。

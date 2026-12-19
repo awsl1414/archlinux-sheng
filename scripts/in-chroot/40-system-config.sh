@@ -5,7 +5,7 @@
 # 对应 ubuntu-sheng 的 40-system-config.sh，语义一一对应，Arch 侧的差异：
 #   * locale：写 /etc/locale.conf（Arch 没有 /etc/default/locale），
 #     放开 /etc/locale.gen 后 locale-gen
-#   * 用户：useradd -m -s /bin/bash -G wheel，并写 /etc/sudoers.d/10-wheel
+#   * 用户：useradd -m -s /bin/bash -G wheel,i2c，并写 /etc/sudoers.d/10-wheel
 #     （Ubuntu 用 sudo 组，Arch 的惯例是 wheel）
 #   * GDM：Arch 的包是 gdm（不是 gdm3），自动登录写 /etc/gdm/custom.conf
 #   * SDDM：同样写 /etc/sddm.conf.d/autologin.conf（Arch 的 sddm 会读该目录）
