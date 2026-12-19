@@ -95,7 +95,7 @@ else
   # locale -a 的命名与 locale.gen 不完全一致（zh_CN.UTF-8 → zh_CN.utf8），归一化后比对
   for l in "${GEN[@]}"; do
     _want="$(printf '%s' "$l" | tr 'A-Z' 'a-z' | sed 's/utf-8/utf8/')"
-    locale -a 2>/dev/null | tr 'A-Z' 'a-z' | grep -qx "$_want" \
+    grep -qx "$_want" < <(locale -a 2>/dev/null | tr 'A-Z' 'a-z') \
       || die "locale-gen 后 locale -a 里没有 $_want"
     log "  locale 已生成: $l"
   done
@@ -121,9 +121,13 @@ log "时区已设置: $TIMEZONE"
 # ---------------------------------------------------------------------------
 # 3) 用户与密码（上游语义：用户与 root 同密码）
 # ---------------------------------------------------------------------------
+# i2c 组用于非 root 通过 DDC/CI 调节外接 DP 显示器亮度
+getent group i2c >/dev/null || groupadd -r i2c
 if ! id "$USERNAME" >/dev/null 2>&1; then
-  log "创建用户: $USERNAME（加入 wheel 组）"
-  useradd -m -s /bin/bash -G wheel "$USERNAME"
+  log "创建用户: $USERNAME（加入 wheel、i2c 组）"
+  useradd -m -s /bin/bash -G wheel,i2c "$USERNAME"
+else
+  usermod -aG wheel,i2c "$USERNAME"
 fi
 
 # wheel 组可 sudo（Arch 惯例；Ubuntu 那边是 sudo 组）
@@ -146,6 +150,21 @@ printf '%s:%s\n' "$USERNAME" "$ROOTFS_PASSWORD" | chpasswd
 printf 'root:%s\n' "$ROOTFS_PASSWORD" | chpasswd
 rm -f /root/build.pw
 log "已设置 $USERNAME 与 root 的密码"
+
+# ---------------------------------------------------------------------------
+# 3.5) ddcutil 配置（屏蔽相机 CCI 总线，避免探测触发内核超时）
+# ---------------------------------------------------------------------------
+install -d -m 755 /etc/xdg/ddcutil
+cat > /etc/xdg/ddcutil/ddcutilrc <<'EOF'
+# ddcutil probes every /dev/i2c bus for DDC/CI (address 0x37/0x50).
+# i2c-6..9 are Qualcomm camera CCI adapters; probing them with
+# unpowered sensors makes the CCI controller time out and reset
+# ("i2c-qcom-cci: master N queue 0 timeout"). They never carry DDC.
+[global]
+options = --ignore-bus 6 --ignore-bus 7 --ignore-bus 8 --ignore-bus 9
+EOF
+chmod 644 /etc/xdg/ddcutil/ddcutilrc
+log "已写入 /etc/xdg/ddcutil/ddcutilrc"
 
 # ---------------------------------------------------------------------------
 # 4) 网络

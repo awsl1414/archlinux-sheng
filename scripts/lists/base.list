@@ -34,10 +34,12 @@ wireless-regdb
 net-tools
 glibc
 tzdata
-# 音频（Arch 默认走 PipeWire；pipewire-alsa 提供 ALSA 兼容层）
+# 音频与相机（Arch 默认走 PipeWire；pipewire-alsa 提供 ALSA 兼容层，
+# pipewire-libcamera 将 ov32d40/s5kjn1 暴露给 GNOME snapshot 与 PipeWire/Portal 应用）
 pipewire
 pipewire-pulse
 pipewire-alsa
+pipewire-libcamera
 wireplumber
 # 以下为 deb 重打包包的运行期依赖，显式列出便于排查（pacman 也会自动解析）
 # 注意：设备包安装阶段（30-device-packages.sh）会先用 pacman -U 直接装本地包，
